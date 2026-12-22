@@ -52,7 +52,7 @@ def fake_ga4(site, a, b, ca=None, cb=None):
             "devices": pr({"desktop": 5000, "mobile": 3610}), "countries": pr({"India": 6000, "United States": 2610}), "landing_pages": [{"page": f"/p{i}", **m(900 - i)} for i in range(25)]}
 ga4.report = fake_ga4
 VER = {"v": "2026-01-01 00:00:00+00"}  # time of the last data load
-bq.client_for_site, bq.data_version = (lambda s: {"client_id": s}), (lambda c: VER["v"])
+bq.data_version = lambda c: VER["v"]
 ai.TABLE, ai.api_key, ai._FILE = "", (lambda: "fake"), Path("/tmp/oneview-v1-fake-insights.json")
 ai._FILE.unlink(missing_ok=True)
 def points(summary):
