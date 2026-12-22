@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from traffic import ai_insight, bigquery, config
+from traffic import ai_insight, bigquery, config, ga4
 
 app = FastAPI(title="OneView v1", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
@@ -98,7 +98,7 @@ def projects():
         return _error(e)
     return {"properties": [{"site_url": r["gsc_site"], "permission_level": "siteFullUser", "client_id": r["client_id"],
                             "name": r["name"], "settings": _settings(r), "status": r.get("status") or "ready",
-                            "progress": r.get("progress"), "loaded_to": r.get("loaded_to"),
+                            "progress": r.get("progress"), "loaded_to": r.get("loaded_to"), "has_ga4": r.get("has_ga4") in (True, "true"),
                             "has_data": r.get("has_data") not in (False, "false")}
                            for r in rows if r.get("gsc_site") and shown(r["gsc_site"], r.get("name") or "")]}
 
@@ -136,6 +136,27 @@ def gsc_brand_pages(a: dict = Body(...)):
 def gsc_keyword_history(a: dict = Body(...)):
     site = a.get("site_url", "")
     return _answer(site, lambda: bigquery.keyword_history(site, a.get("query", ""), a.get("start_date", ""), a.get("end_date", "")))
+
+
+@app.post("/api/ga4/report")
+def ga4_report(a: dict = Body(...)):
+    """GA4 numbers for exactly the chosen dates, read live from GA4 so they match the GA4 reports."""
+    day = re.compile(r"\d{4}-\d{2}-\d{2}")
+    ok = lambda f: bool(day.fullmatch(str(a.get(f) or "")))
+    if not (ok("start_date") and ok("end_date")):
+        return JSONResponse({"code": "tool_error", "error": "Missing or bad dates."}, status_code=400)
+    two = ok("compare_start") and ok("compare_end")
+    site = a.get("site_url", "")
+    try:
+        if not _allowed(site):
+            return JSONResponse({"code": "tool_error", "error": "This website is not available here."}, status_code=404)
+        r = ga4.report(site, a["start_date"], a["end_date"], a["compare_start"] if two else None, a["compare_end"] if two else None)
+        if not r.get("connected") and r.get("detail"):
+            print(f"[ga4] {site}: {r['detail']}", flush=True)  # details stay in the log, not on a public page
+            r = {k: v for k, v in r.items() if k != "detail"}
+        return r
+    except Exception as e:  # noqa: BLE001
+        return _error(e)
 
 
 @app.post("/api/insight")

@@ -6,7 +6,7 @@ import uvicorn
 from traffic import bigquery as bq
 
 SITES = [("angelone", "Angel One", "sc-domain:angelone.in"), ("qualys", "Qualys", "https://www.qualys.com/"), ("empty", "No Data Client", "sc-domain:nodata.example")] + [(f"c{i}", f"Client {i}", f"https://www.client{i}.com/") for i in range(171)]
-bq.clients = lambda: [{"client_id": i, "name": n, "gsc_site": s, "settings": "{}", "status": "ready", "progress": 1, "site_num": k, "has_data": i != "empty"} for k, (i, n, s) in enumerate(SITES)]
+bq.clients = lambda: [{"client_id": i, "name": n, "gsc_site": s, "settings": "{}", "status": "ready", "progress": 1, "site_num": k, "has_data": i != "empty", "has_ga4": i in ("qualys", "c0")} for k, (i, n, s) in enumerate(SITES)]
 z = lambda o: gzip.compress(json.dumps(o).encode())
 SECS = ["stocks", "mutual-funds", "ipo", "blog", "calculators"]
 
@@ -38,7 +38,19 @@ def brand_pages(site, s, e, cs, ce, brand, terms):
     return z(ents)
 bq.brand_pages = brand_pages
 bq.keyword_history = lambda site, q, s, e: z({"packed": True, "start": s, "ents": [["https://www.example.com/blog/page-3/", q, ";".join(f"{d},{5+d%4},90,6" for d in range(440, 515))]]})
-from traffic import ai_insight as ai
+from traffic import ai_insight as ai, ga4
+CH = {"Direct": 4000, "Organic Search": 3000, "Paid Search": 900, "Referral": 400, "Organic Social": 200, "Email": 90, "Unassigned": 20}
+def fake_ga4(site, a, b, ca=None, cb=None):
+    import time; time.sleep(.8)
+    if "client0" in site: return {"connected": False, "reason": "api_error", "detail": "secret detail"}
+    D = lambda x, y: [str(dt.date.fromisoformat(x) + dt.timedelta(i)) for i in range((dt.date.fromisoformat(y) - dt.date.fromisoformat(x)).days + 1)]
+    day = lambda x, y, f: [{"date": d, "total": sum(CH.values()) * f, "channels": {k: v * f * (1 + .2 * math.sin(i + v)) for k, v in CH.items()}} for i, d in enumerate(D(x, y))]
+    m = lambda s: {"sessions": s, "engagedSessions": s * .6, "engagementRate": .6, "keyEvents": s * .01, "totalRevenue": s * .5, "activeUsers": s * .8}
+    n = len(D(a, b)); pr = lambda d: [{"key": [k], "now": m(v * n), "before": m(v * n * .9) if ca else None} for k, v in d.items()]
+    return {"connected": True, "property": "123", "host_filter": None, "currency": "INR", "time_zone": "Asia/Calcutta", "fetched_at": "2026-12-22T10:00:00Z",
+            "totals": {"now": m(sum(CH.values()) * n), "before": m(sum(CH.values()) * n * .9) if ca else None}, "channels": pr(CH), "daily": day(a, b, 1), "daily_compare": day(ca, cb, 1.6) if ca else [],
+            "devices": pr({"desktop": 5000, "mobile": 3610}), "countries": pr({"India": 6000, "United States": 2610}), "landing_pages": [{"page": f"/p{i}", **m(900 - i)} for i in range(25)]}
+ga4.report = fake_ga4
 ai.TABLE, ai.api_key, ai._FILE = "", (lambda: "fake"), Path("/tmp/oneview-v1-fake-insights.json")
 ai._FILE.unlink(missing_ok=True)
 def points(summary):

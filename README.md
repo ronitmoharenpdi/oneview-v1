@@ -4,8 +4,10 @@ The original dashboard layout in the NP Digital Proto theme, opened directly by 
 (repo `np-proto-traffic-analysis-tool`, opened through the portal).
 
 - **No login, no admin panel, no portal.** Anyone with the address can open it.
-- **All data comes from BigQuery** (`npd-mcp-intelligence`), read-only: the same Search Console data v2 uses, updated daily.
-- **Screens:** Overview, Sections, Pages, Keywords, page and keyword details.
+- **Search Console data comes from BigQuery** (`npd-mcp-intelligence`), read-only: the same data v2 uses, updated daily.
+- **GA4 numbers are read live from GA4** for the chosen dates, so they match the GA4 reports. They include revenue and
+  key events, and anyone with the link can see them.
+- **Screens:** Overview, Sections, Pages, Keywords, page and keyword details, GA4.
 
 ## Which websites it shows
 
@@ -17,7 +19,8 @@ with the link can see all of them. To show fewer, set `SITES`, for example `SITE
 ProtoAI is the only written analysis; there is no fixed template text. For a whole website it is written
 automatically for the default dates and the first date change. For a section, filter, page or keyword, a saved
 insight is shown if there is one, otherwise a "Generate insight" button. Whole-website insights saved by v2 are
-reused; new ones are saved separately, and only by the hosted copy. Needs `GEMINI_API_KEY`.
+reused; new ones are saved separately, and only by the hosted copy. Whole-website insights use GA4
+too when the website has it. Needs `GEMINI_API_KEY`.
 
 ## Settings (all optional)
 
@@ -42,5 +45,5 @@ To look at the screens with made-up data instead: `python tests/fake_server.py`,
 ## Deploy (its own Cloud Run service, v2 is not touched)
 
 ```
-gcloud run deploy oneview-v1 --source . --region asia-south1 --project proto-ga4-mcp --service-account oneview-run@proto-ga4-mcp.iam.gserviceaccount.com --set-secrets "GEMINI_API_KEY=gemini-api-key:latest" --allow-unauthenticated --memory 2Gi --timeout 600 --cpu 1 --min-instances 0 --max-instances 2
+gcloud run deploy oneview-v1 --source . --region asia-south1 --project proto-ga4-mcp --service-account oneview-run@proto-ga4-mcp.iam.gserviceaccount.com --set-secrets "GEMINI_API_KEY=gemini-api-key:latest,/logins/proto/ga4.json=ga4-login-proto:latest,/logins/social01/ga4.json=ga4-login-social01:latest,/logins/social03/ga4.json=ga4-login-social03:latest,/logins/social04/ga4.json=ga4-login-social04:latest,/logins/organic02/ga4.json=ga4-login-organic02:latest" --set-env-vars "LOGINS_DIR=/logins" --allow-unauthenticated --memory 2Gi --timeout 600 --cpu 1 --min-instances 0 --max-instances 2
 ```

@@ -240,7 +240,8 @@ def insight(k: dict, summary: dict | None, generate: bool) -> dict:
     try:
         if not _take_one():
             return {"status": "error", "message": "Today's ProtoAI limit has been reached."}
-        rec = {"points": _call_gemini(summary), "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        rec = {"points": _call_gemini(summary), "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               "ga4": bool(summary.get("ga4"))}
         put(key, str(k.get("site", "")), rec)
         return {"status": "new", **rec}
     except Exception as e:  # noqa: BLE001
