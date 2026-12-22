@@ -1,0 +1,135 @@
+"""
+OneView v1 - the original dashboard layout, opened directly by link.
+
+    python app.py          ->  http://localhost:8070
+
+No login, no admin panel and no portal: anyone with the address can open it, so it only shows the websites named in
+SITES (see traffic/config.py). All numbers come from BigQuery (project npd-mcp-intelligence), read-only.
+OneView v2 (portal version) is a separate repo and a separate Cloud Run service.
+"""
+from __future__ import annotations
+
+import json
+
+import uvicorn
+from fastapi import Body, FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from traffic import bigquery, config
+
+app = FastAPI(title="OneView v1", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(GZipMiddleware, minimum_size=2000)
+app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def headers(request, call_next):
+    r = await call_next(request)
+    r.headers["X-Robots-Tag"] = "noindex, nofollow"  # keep client data out of search engines
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["Referrer-Policy"] = "no-referrer"
+    return r
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    version = str(int(max(f.stat().st_mtime for f in config.STATIC_DIR.glob("*.*"))))
+    html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8").replace("{{VERSION}}", version)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse)
+def robots():
+    return "User-agent: *\nDisallow: /\n"
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+def shown(site: str, name: str = "") -> bool:
+    text = f"{site} {name}".lower().replace(" ", "").replace("-", "")
+    return "all" in config.SITES or any(w in text for w in config.SITES)
+
+
+def _allowed(site: str) -> bool:
+    return any(c.get("gsc_site") == site and shown(site, c.get("name") or "") for c in bigquery.clients())
+
+
+def _error(e: Exception) -> JSONResponse:
+    if isinstance(e, bigquery.NotConfigured):
+        return JSONResponse({"code": "server_not_connected", "error": "BigQuery is not connected on this server."}, status_code=503)
+    if isinstance(e, LookupError):
+        return JSONResponse({"code": "tool_error", "error": str(e)}, status_code=404)
+    if isinstance(e, (ValueError, TypeError)):
+        return JSONResponse({"code": "tool_error", "error": str(e)}, status_code=400)
+    print(f"[oneview-v1] {e}", flush=True)  # details stay in the log, not on a public page
+    limit = "data limit" in str(e)
+    return JSONResponse({"code": "tool_error" if limit else "server_unavailable",
+                         "error": str(e) if limit else "The data could not be loaded."}, status_code=502)
+
+
+def _answer(site: str, fn) -> Response:
+    """Run one data request for an allowed website. fn returns gzip-compressed JSON."""
+    try:
+        if not _allowed(site):
+            return JSONResponse({"code": "tool_error", "error": "This website is not available here."}, status_code=404)
+        return Response(content=fn(), media_type="application/json", headers={"Content-Encoding": "gzip"})
+    except Exception as e:  # noqa: BLE001
+        return _error(e)
+
+
+def _settings(r: dict) -> dict:
+    try:
+        return json.loads(r.get("settings") or "{}") or {}
+    except ValueError:
+        return {}
+
+
+@app.get("/api/projects")
+def projects():
+    try:
+        rows = bigquery.clients()
+    except Exception as e:  # noqa: BLE001
+        return _error(e)
+    return {"properties": [{"site_url": r["gsc_site"], "permission_level": "siteFullUser", "client_id": r["client_id"],
+                            "name": r["name"], "settings": _settings(r), "status": r.get("status") or "ready",
+                            "progress": r.get("progress"), "loaded_to": r.get("loaded_to"),
+                            "has_data": r.get("has_data") not in (False, "false")}
+                           for r in rows if r.get("gsc_site") and shown(r["gsc_site"], r.get("name") or "")]}
+
+
+@app.post("/api/gsc/query")
+def gsc_query(a: dict = Body(...)):
+    site = a.get("site_url", "")
+    return _answer(site, lambda: bigquery.search_analytics(site, a.get("dimensions", ""), a.get("start_date", ""), a.get("end_date", "")))
+
+
+@app.post("/api/gsc/keywords")
+def gsc_keywords(a: dict = Body(...)):
+    site = a.get("site_url", "")
+    return _answer(site, lambda: bigquery.keywords(
+        site, a.get("start_date", ""), a.get("end_date", ""), a.get("compare_start"), a.get("compare_end"), a.get("page"),
+        a.get("search") or "", a.get("tab") or "all", a.get("sort") or "dc", a.get("dir") or 1, a.get("offset") or 0,
+        a.get("limit") or 25, a.get("brand") or "all", a.get("brand_terms") or []))
+
+
+@app.post("/api/gsc/brand_daily")
+def gsc_brand_daily(a: dict = Body(...)):
+    site = a.get("site_url", "")
+    return _answer(site, lambda: bigquery.brand_daily(site, a.get("start_date", ""), a.get("end_date", ""),
+                                                      a.get("compare_start"), a.get("compare_end"), a.get("brand_terms") or []))
+
+
+@app.post("/api/gsc/keyword_history")
+def gsc_keyword_history(a: dict = Body(...)):
+    site = a.get("site_url", "")
+    return _answer(site, lambda: bigquery.keyword_history(site, a.get("query", ""), a.get("start_date", ""), a.get("end_date", "")))
+
+
+if __name__ == "__main__":
+    print(f"\n  OneView v1 running at  http://localhost:{config.PORT}   (Ctrl+C to stop)\n")
+    uvicorn.run(app, host="127.0.0.1", port=config.PORT, log_level="warning")

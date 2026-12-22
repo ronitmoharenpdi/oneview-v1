@@ -1,0 +1,36 @@
+"""OneView v1 with made-up data instead of BigQuery, for checking the screens.   python tests/fake_server.py  -> :8071"""
+import datetime as dt, gzip, json, math, os, random, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import uvicorn
+from traffic import bigquery as bq
+
+SITES = [("angelone", "Angel One", "sc-domain:angelone.in"), ("qualys", "Qualys", "https://www.qualys.com/"), ("secret", "Hidden Client", "sc-domain:hidden.example")]
+bq.clients = lambda: [{"client_id": i, "name": n, "gsc_site": s, "settings": "{}", "status": "ready", "progress": 1, "site_num": k, "has_data": True} for k, (i, n, s) in enumerate(SITES)]
+z = lambda o: gzip.compress(json.dumps(o).encode())
+SECS = ["stocks", "mutual-funds", "ipo", "blog", "calculators"]
+
+def query(site, dims, start, end, limit=0, offset=0):
+    bq._check(site, start, end)
+    a, last = dt.date.fromisoformat(start), dt.date.today() - dt.timedelta(days=3)
+    b = min(dt.date.fromisoformat(end), last); n = (b - a).days + 1; r = random.Random(1)
+    if dims == "date":
+        return z({"compact": True, "dates": [str(a + dt.timedelta(d)) for d in range(n)], "pages": [], "queries": [], "pagination": {"has_more": False},
+                  "rows": [[d, -1, -1, int(4200 + d * 3 + 500 * math.sin(d)), int(90000 + d * 40), 9.2] for d in range(n)]})
+    ents = []
+    for k in range(120):
+        base, u = 60 / (1 + k / 10), f"https://www.example.com/{SECS[k % 5]}/page-{k}/"; drop = .6 if k % 3 == 0 else 1.25
+        for q in ([None] if dims == "date,page" else [f"{'angel one ' if k % 4 == 0 else ''}{SECS[k % 5]} keyword {k}"]):
+            f = 1 if q is None else .6
+            ents.append([u, q, ";".join(f"{d},{int(base*f*(drop if d > n-28 else 1)*r.uniform(.8,1.2))},{int(base*20*f)},{5+k%14+(2 if d > n-28 and k%3==0 else 0)}" for d in range(n))])
+    return z({"packed": True, "start": start, "ents": ents, "rows": [], "pagination": {"has_more": False}})
+
+def keywords(site, *a, **k):
+    rows = [[f"live keyword {i}", "https://www.example.com/blog/page-3/", 100 - i, 2000, 5.2, 80, 1800, 7.1] for i in range(25)]
+    return z({"rows": rows, "counts": {t: 25 for t in bq._TABS}, "offset": 0, "limit": 25, "totals": {"c": 2000, "i": 50000, "c0": 1900, "i0": 45000}})
+
+bq.search_analytics, bq.keywords = query, keywords
+bq.brand_daily = lambda *a: z({"terms": [], "rows": [[str(dt.date.today() - dt.timedelta(d)), 900, 9000, 1.4, 2500, 60000, 9.9] for d in range(70, 2, -1)]})
+bq.keyword_history = lambda site, q, s, e: z({"packed": True, "start": s, "ents": [["https://www.example.com/blog/page-3/", q, "400,5,90,6;401,6,99,6"]]})
+import app
+uvicorn.run(app.app, port=int(os.getenv("PORT", 8071)), log_level="warning")

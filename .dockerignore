@@ -1,0 +1,11 @@
+.env
+.git
+data/
+cache/
+loader/
+tests/
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.bat
