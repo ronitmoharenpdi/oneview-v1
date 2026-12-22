@@ -183,3 +183,5 @@ td .spark{margin-left:auto}
 @media(prefers-reduced-motion:no-preference){.ai-dot{animation:aiPulse 1s ease-in-out infinite}}
 @keyframes aiPulse{50%{opacity:.3}}
 .ai-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:var(--ink-2)}
+.form small{font-weight:400;color:var(--ink-3)}.form ::placeholder{color:var(--ink-3);opacity:.75}
+.alert{color:var(--warn)}

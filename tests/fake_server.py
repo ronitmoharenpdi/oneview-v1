@@ -20,7 +20,7 @@ def query(site, dims, start, end, limit=0, offset=0):
     ents = []
     for k in range(120):
         base, u = 60 / (1 + k / 10), f"https://www.example.com/{SECS[k % 5]}/page-{k}/"; drop = .6 if k % 3 == 0 else 1.25
-        for q in ([None] if dims == "date,page" else [f"{'angel one ' if k % 4 == 0 else ''}{SECS[k % 5]} keyword {k}"]):
+        for q in ([None] if dims == "date,page" else [f"{'angel one ' if k % 4 == 0 else ''}{SECS[k % 5]} keyword {k}{' vs tenable' if k % 6 == 0 else ''}"]):
             f = 1 if q is None else .6
             ents.append([u, q, ";".join(f"{d},{int(base*f*(drop if d > n-28 else 1)*r.uniform(.8,1.2))},{int(base*20*f)},{5+k%14+(2 if d > n-28 and k%3==0 else 0)}" for d in range(n))])
     return z({"packed": True, "start": start, "ents": ents, "rows": [], "pagination": {"has_more": False}})
