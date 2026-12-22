@@ -26,18 +26,24 @@ def query(site, dims, start, end, limit=0, offset=0):
     return z({"packed": True, "start": start, "ents": ents, "rows": [], "pagination": {"has_more": False}})
 
 def keywords(site, *a, **k):
+    import time; time.sleep(.4)
     rows = [[f"live keyword {i}", "https://www.example.com/blog/page-3/", 100 - i, 2000, 5.2, 80, 1800, 7.1] for i in range(25)]
     return z({"rows": rows, "counts": {t: 25 for t in bq._TABS}, "offset": 0, "limit": 25, "totals": {"c": 2000, "i": 50000, "c0": 1900, "i0": 45000}})
 
 bq.search_analytics, bq.keywords = query, keywords
 bq.brand_daily = lambda *a: z({"terms": [], "rows": [[str(dt.date.today() - dt.timedelta(d)), 900, 9000, 1.4, 2500, 60000, 9.9] for d in range(70, 2, -1)]})
-bq.keyword_history = lambda site, q, s, e: z({"packed": True, "start": s, "ents": [["https://www.example.com/blog/page-3/", q, "400,5,90,6;401,6,99,6"]]})
+def brand_pages(site, s, e, cs, ce, brand, terms):
+    ents = json.loads(gzip.decompress(query(site, "date,page", min(s, cs or s), max(e, ce or e))))
+    ents["ents"] = [x for i, x in enumerate(ents["ents"]) if (i % 4 == 0) == (brand == "brand")]
+    return z(ents)
+bq.brand_pages = brand_pages
+bq.keyword_history = lambda site, q, s, e: z({"packed": True, "start": s, "ents": [["https://www.example.com/blog/page-3/", q, ";".join(f"{d},{5+d%4},90,6" for d in range(440, 515))]]})
 from traffic import ai_insight as ai
 ai.TABLE, ai.api_key, ai._FILE = "", (lambda: "fake"), Path("/tmp/oneview-v1-fake-insights.json")
 ai._FILE.unlink(missing_ok=True)
 def points(summary):
-    print("GEN", summary["website"], summary["period"], flush=True)
-    return [f"Sample insight {n} for {summary['website']}: refresh the pages that lost rankings and expect clicks to recover over the next weeks." for n in range(1, 6)]
+    print("GEN", summary["scope"], "|", summary["period"], "|", sorted(summary), flush=True)
+    return [f"Sample insight {n} for {summary['scope']}: refresh the pages that lost rankings and expect clicks to recover over the next weeks." for n in range(1, 6)]
 ai._call_gemini = points
 import app
 uvicorn.run(app.app, port=int(os.getenv("PORT", 8071)), log_level="warning")

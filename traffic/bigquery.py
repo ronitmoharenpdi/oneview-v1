@@ -358,6 +358,30 @@ def brand_daily(site: str, start: str, end: str, cstart: str | None, cend: str |
     return disk_cached(c["client_id"], key, build)
 
 
+def brand_pages(site: str, start: str, end: str, cstart: str | None, cend: str | None, brand: str, brand_terms: list | None) -> bytes:
+    """Every URL's daily clicks from brand (or non-brand) searches only, for the chosen and comparison dates, from
+    every keyword Google reports. Same packed shape as search_analytics, so sections and page types add up exactly."""
+    c = _check(site, start, end)
+    if cstart or cend:
+        for d in (cstart, cend):
+            _dt.date.fromisoformat(str(d))
+    else:
+        cstart, cend = start, end
+    terms, brand = brand_norm(brand_terms), "nonbrand" if brand == "nonbrand" else "brand"
+    lo, hi = min(start, cstart), max(end, cend)
+
+    def build():
+        extra = {"a": start, "b": end, "ca": cstart, "cb": cend}
+        conds = []
+        for i, t in enumerate(terms):
+            extra[f"t{i}"] = t
+            conds.append(_brand_cond("query", i, t))
+        isb = "(" + " OR ".join(conds) + ")" if conds else "FALSE"
+        where = f"AND (date BETWEEN @a AND @b OR date BETWEEN @ca AND @cb) AND {'' if brand == 'brand' else 'NOT '}{isb}"
+        return {"packed": True, "start": lo, "ents": _packed(c["client_id"], "gsc_page_query_daily", ["page"], lo, hi, None, where, extra)}
+    return disk_cached(c["client_id"], ("bp1", start, end, cstart, cend, brand, tuple(terms)), build)
+
+
 _SORT = {"q": "q", "page": "page", "c": "c", "i": "i", "pos": "pos", "pos0": "pos0", "dc": "c - c0", "di": "i - i0",
          "dp": "pos - pos0", "ctr": "SAFE_DIVIDE(c, i)"}
 _TABS = {

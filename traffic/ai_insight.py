@@ -45,10 +45,17 @@ def enabled() -> bool:
     return bool(api_key())
 
 
+FILTERS = ("section", "ptype", "brand", "page", "kw")
+
+
+def is_whole(k: dict) -> bool:
+    return all(str(k.get(f) or "all") == "all" for f in FILTERS)
+
+
 def make_key(k: dict, ga4: bool = False, own: bool = False) -> str:
     """Same key as OneView v2 for an unfiltered website, so its saved insights are found. own=True: this version's key."""
     vals = [str(k.get(f, "")) for f in ("site", "start", "end", "cstart", "cend")] + ["all", "all", "all", str(k.get("fresh", ""))]
-    parts = ["v4"] + vals + (["ga4"] if ga4 else []) + (["oneview-v1"] if own else [])
+    parts = ["v4"] + vals + (["ga4"] if ga4 else []) + (["oneview-v1"] if own else []) + ([] if is_whole(k) else [json.dumps([str(k.get(f) or "all") for f in FILTERS])])
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:32]
 
 
@@ -149,6 +156,10 @@ only the combination shows (for example: organic sessions rising while key event
 sessions but low engagement or no key events, a channel that is growing or shrinking). Use the GA4 numbers exactly
 as given; a GSC click and a GA4 session are different counts, so never say one should equal the other.
 
+"scope" says what the numbers cover. If it is not the whole website, write only about that section, page type, page,
+keyword or kind of search, and never describe the numbers as the whole website's. A lower average position is better.
+"google_updates_in_period" are confirmed dates only: mention one only if the numbers changed around it.
+
 Rules: each point is one or two plain sentences, at most 40 words; no labels or headings at the start of a point;
 no markdown, no emojis; use the numbers as given; never invent numbers, pages, competitors or causes that the data
 does not support; say "likely" when a cause is not certain; do not mention Gemini, AI, JSON or "the data".
@@ -207,7 +218,8 @@ def _call_gemini(summary: dict) -> list[str]:
 def insight(k: dict, summary: dict | None, generate: bool) -> dict:
     """Saved insight for this key; generates and saves it when `generate` is true and none is saved yet."""
     key = make_key(k, own=True)
-    for kk, ga4 in ((make_key(k, ga4=True), True), (make_key(k), False), (key, False)):
+    shared = ((make_key(k, ga4=True), True), (make_key(k), False)) if is_whole(k) else ()  # v2 only has whole-site insights
+    for kk, ga4 in (*shared, (key, False)):
         rec = get(kk)
         if rec:
             return {"status": "saved", "ga4": ga4, **rec}

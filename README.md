@@ -14,9 +14,10 @@ with the link can see all of them. To show fewer, set `SITES`, for example `SITE
 
 ## ProtoAI insights
 
-Same as v2: written automatically for the default dates and the first date change, then on a "Generate insights"
-button. Insights v2 already saved are reused. New ones are saved separately from v2's, and only by the hosted copy.
-Needs `GEMINI_API_KEY`; without it (and with nothing saved) the rule-based explanation is shown.
+ProtoAI is the only written analysis; there is no fixed template text. For a whole website it is written
+automatically for the default dates and the first date change. For a section, filter, page or keyword, a saved
+insight is shown if there is one, otherwise a "Generate insight" button. Whole-website insights saved by v2 are
+reused; new ones are saved separately, and only by the hosted copy. Needs `GEMINI_API_KEY`.
 
 ## Settings (all optional)
 

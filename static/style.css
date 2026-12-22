@@ -174,9 +174,25 @@ td .spark{margin-left:auto}
 .ai-tag{display:inline-block;margin-bottom:10px;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(255,90,31,.15);color:#ffb596}
 .ai-points{margin:0;padding-left:20px;display:grid;gap:9px;font-size:15px;line-height:1.55;max-width:125ch}
 .ai-foot{margin:12px 0 0;font-size:12px;color:var(--ink-3)}
-.ai-wait{display:flex;align-items:center;gap:10px;color:var(--ink-2);margin:0}
-.ai-dot{width:10px;height:10px;border-radius:50%;background:var(--navy)}
-@media(prefers-reduced-motion:no-preference){.ai-dot{animation:aiPulse 1s ease-in-out infinite}}
-@keyframes aiPulse{50%{opacity:.3}}
 .ai-ask{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;color:var(--ink-2)}
-.alert{color:var(--warn)}
+/* ---------- Smooth changes ---------- */
+html{scrollbar-gutter:stable}
+header{view-transition-name:oneview-header}
+::view-transition{pointer-events:none}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+::view-transition-group(oneview-header){animation:none}
+::view-transition-old(oneview-header){display:none}
+::view-transition-new(oneview-header){animation:none}
+.btn,.lnk,.tabs button,nav button,.mt,.ov-tile,.datebtn,.projbtn,.bar,tbody tr{transition:background-color .15s,border-color .15s,color .15s}
+.topbar{position:absolute;left:0;right:0;bottom:-2px;height:2px;overflow:hidden;opacity:0;transition:opacity .15s}
+.topbar::after{content:"";position:absolute;inset:0;width:35%;background:var(--navy)}
+.busy .topbar{opacity:1}#main{transition:opacity .2s}.busy #main{opacity:.55}
+.tw{transition:opacity .15s}.tw.dim{opacity:.5}
+#tbl,#sec{min-height:60vh}
+.kc{display:inline-block;min-width:3.2em;text-align:left;font-variant-numeric:tabular-nums}
+.clearf{align-self:end;min-height:32px}
+.skel{display:grid;gap:11px;padding:12px}.skel i{display:block;height:15px;border-radius:4px;background:var(--surface-2)}.skel i:nth-child(3n){width:82%}.skel i:nth-child(3n+1){width:94%}
+.ai-load{min-height:150px}.ai-load .skel{padding:12px 0 0}.ai-line{margin:0;color:var(--ink-2)}
+.pbar{height:4px;margin-top:14px;border-radius:9px;background:var(--surface-2);overflow:hidden}.pbar i{display:block;width:4%;height:100%;border-radius:9px;background:var(--navy);transition:width .6s ease-out}
+@media(prefers-reduced-motion:no-preference){.busy .topbar::after{animation:slide 1.1s linear infinite}.skel i{animation:breathe 1.4s ease-in-out infinite}}
+@keyframes slide{from{transform:translateX(-100%)}to{transform:translateX(300%)}}@keyframes breathe{50%{opacity:.45}}

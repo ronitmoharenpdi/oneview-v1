@@ -125,6 +125,13 @@ def gsc_brand_daily(a: dict = Body(...)):
                                                       a.get("compare_start"), a.get("compare_end"), a.get("brand_terms") or []))
 
 
+@app.post("/api/gsc/brand_pages")
+def gsc_brand_pages(a: dict = Body(...)):
+    site = a.get("site_url", "")
+    return _answer(site, lambda: bigquery.brand_pages(site, a.get("start_date", ""), a.get("end_date", ""), a.get("compare_start"),
+                                                      a.get("compare_end"), a.get("brand") or "brand", a.get("brand_terms") or []))
+
+
 @app.post("/api/gsc/keyword_history")
 def gsc_keyword_history(a: dict = Body(...)):
     site = a.get("site_url", "")
@@ -140,6 +147,8 @@ def insight(a: dict = Body(...)):
         not k.get(f) or day.fullmatch(str(k[f])) for f in ("cstart", "cend", "fresh"))
     if not good:
         return JSONResponse({"status": "error", "message": "Missing or bad dates."}, status_code=400)
+    if any(len(str(k.get(f) or "")) > 2000 for f in ai_insight.FILTERS):
+        return JSONResponse({"status": "error", "message": "Too much data."}, status_code=400)
     summary = a.get("summary") if isinstance(a.get("summary"), dict) else None
     if summary and len(json.dumps(summary)) > 60000:
         return JSONResponse({"status": "error", "message": "Too much data."}, status_code=400)
