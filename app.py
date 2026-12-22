@@ -176,7 +176,7 @@ def insight(a: dict = Body(...)):
     try:
         if not _allowed(k.get("site", "")):
             return JSONResponse({"status": "error", "message": "This website is not available here."}, status_code=404)
-        return ai_insight.insight(k, summary, a.get("generate") is True)
+        return ai_insight.insight(k, summary, a.get("generate") is True, a.get("update") is True)
     except Exception as e:  # noqa: BLE001
         return _error(e)
 

@@ -269,12 +269,12 @@ async function aiStart(k,T,write){const kk=JSON.stringify(k),set=x=>{AI.state.se
  try{let j=null;if(!AI.state.has(kk)){set("checking");j=await aiPost({key:k,generate:false})}
   if(j&&j.enabled!=null)AI.on=j.enabled;
   if(j&&j.status==="missing"&&AI.on===false){set("off");return}
-  if(!j||(j.status==="missing"&&write)){if(!DB||S.view==="ga4"||S.view==="pages"||S.view==="keywords"||JSON.stringify(aiKey())!==kk){AI.state.delete(kk);return}set("writing");const sum=await aiSummary(k,T);if(aiWhole(k)&&g4Has()){const g=await g4Load();if(g&&g.connected)sum.ga4=g4Summary(g)}j=await aiPost({key:k,summary:sum,generate:true})}
-  if(j.status==="saved"||j.status==="new"){AI.got.set(kk,j);set("done")}else set(j.status==="missing"?"ask":j.status==="off"?"off":"error")}
- catch(e){set("error")}}
+  if(!j||(j.status==="missing"&&write)){if(!DB||S.view==="ga4"||S.view==="pages"||S.view==="keywords"||JSON.stringify(aiKey())!==kk){AI.state.delete(kk);return}set("writing");const sum=await aiSummary(k,T);if(aiWhole(k)&&g4Has()){const g=await g4Load();if(g&&g.connected)sum.ga4=g4Summary(g)}j=await aiPost({key:k,summary:sum,generate:true,update:AI.got.has(kk)})}
+  if(j.status==="saved"||j.status==="new"){AI.got.set(kk,j);set("done")}else{if(AI.got.has(kk))toast("The insight could not be updated right now");set(AI.got.has(kk)?"done":j.status==="missing"?"ask":j.status==="off"?"off":"error")}}
+ catch(e){set(AI.got.has(kk)?"done":"error")}}
 function aiWhen(t){const d=new Date(t);return isNaN(d)?t:d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}
 function aiBody(kk){const st=AI.state.get(kk),rec=AI.got.get(kk),btn=t=>`<button class="btn primary" data-aigen="1">${t}</button>`;
- if(rec)return `<ul class="ai-points">${rec.points.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><p class="ai-foot">${rec.status==="new"?"Just written":"Saved"}${rec.created?" "+esc(aiWhen(rec.created)):""} · from ${rec.ga4?"Search Console + GA4 data":"Search Console data"}</p>`;
+ if(rec)return `<ul class="ai-points">${rec.points.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><p class="ai-foot">${rec.status==="new"?"Just written":"Saved"}${rec.created?" "+esc(aiWhen(rec.created)):""} · from ${rec.ga4?"Search Console + GA4 data":"Search Console data"}</p>${st==="writing"?'<p class="ai-old">ProtoAI is updating this insight…</p>':rec.outdated?`<div class="ai-old"><span>The data was updated after this was written, so some numbers can differ slightly.</span>${rec.enabled?'<button class="btn" data-aigen="1">Update insight</button>':""}</div>`:""}`;
  if(st==="none")return '<p class="ai-line">There is no Search Console data for this selection, so there is nothing to analyse.</p>';
  if(st==="ask")return `<div class="ai-ask"><span>Get ProtoAI’s analysis of this view.</span>${btn("Generate insight")}</div>`;
  if(st==="error")return `<div class="ai-ask"><span>The insight could not be written right now.</span>${btn("Try again")}</div>`;

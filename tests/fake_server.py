@@ -51,6 +51,8 @@ def fake_ga4(site, a, b, ca=None, cb=None):
             "totals": {"now": m(sum(CH.values()) * n), "before": m(sum(CH.values()) * n * .9) if ca else None}, "channels": pr(CH), "daily": day(a, b, 1), "daily_compare": day(ca, cb, 1.6) if ca else [],
             "devices": pr({"desktop": 5000, "mobile": 3610}), "countries": pr({"India": 6000, "United States": 2610}), "landing_pages": [{"page": f"/p{i}", **m(900 - i)} for i in range(25)]}
 ga4.report = fake_ga4
+VER = {"v": "2026-01-01 00:00:00+00"}  # time of the last data load
+bq.client_for_site, bq.data_version = (lambda s: {"client_id": s}), (lambda c: VER["v"])
 ai.TABLE, ai.api_key, ai._FILE = "", (lambda: "fake"), Path("/tmp/oneview-v1-fake-insights.json")
 ai._FILE.unlink(missing_ok=True)
 def points(summary):
@@ -58,4 +60,5 @@ def points(summary):
     return [f"Sample insight {n} for {summary['scope']}: refresh the pages that lost rankings and expect clicks to recover over the next weeks." for n in range(1, 6)]
 ai._call_gemini = points
 import app
+app.app.get("/reload")(lambda: VER.update(v="2099-01-01 00:00:00+00") or VER)  # pretend new data arrived
 uvicorn.run(app.app, port=int(os.getenv("PORT", 8071)), log_level="warning")

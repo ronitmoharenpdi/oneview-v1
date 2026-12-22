@@ -16,8 +16,10 @@ This version has no login, so DAILY_LIMIT caps how many new insights each runnin
 from __future__ import annotations
 
 import hashlib
+import datetime as _dt
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -215,14 +217,30 @@ def _call_gemini(summary: dict) -> list[str]:
     return points
 
 
-def insight(k: dict, summary: dict | None, generate: bool) -> dict:
-    """Saved insight for this key; generates and saves it when `generate` is true and none is saved yet."""
+def _outdated(k: dict, rec: dict) -> bool:
+    """True when the website's data was loaded again after this insight was written (only for dates that still change)."""
+    if not k.get("fresh"):
+        return False
+    try:
+        c = bigquery.client_for_site(str(k.get("site", "")))
+        loaded = _dt.datetime.fromisoformat(re.sub(r"\+00$", "+00:00", bigquery.data_version(c["client_id"])))
+        written = _dt.datetime.fromisoformat(str(rec["created"]).replace("Z", "+00:00"))
+        return loaded > written
+    except Exception:  # noqa: BLE001 - no load time known: treat it as current
+        return False
+
+
+def insight(k: dict, summary: dict | None, generate: bool, update: bool = False) -> dict:
+    """The newest saved insight for this key; writes and saves one when `generate` is true and none is saved yet, or
+    when `update` is true and the data changed after the saved one was written."""
     key = make_key(k, own=True)
     shared = ((make_key(k, ga4=True), True), (make_key(k), False)) if is_whole(k) else ()  # v2 only has whole-site insights
-    for kk, ga4 in (*shared, (key, False)):
-        rec = get(kk)
-        if rec:
-            return {"status": "saved", "ga4": ga4, **rec}
+    found = [{"ga4": ga4, **rec} for kk, ga4 in (*shared, (key, False)) if (rec := get(kk))]
+    if found:
+        best = max(found, key=lambda x: str(x.get("created") or ""))
+        old = _outdated(k, best)
+        if not (old and update and generate and summary):
+            return {"status": "saved", "outdated": old, "enabled": enabled(), **best}
     if not generate or not summary:
         return {"status": "missing", "enabled": enabled()}
     if not enabled():
