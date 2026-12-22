@@ -9,14 +9,22 @@ The original dashboard layout in the NP Digital Proto theme, opened directly by 
 
 ## Which websites it shows
 
-Because there is no login, it only shows websites whose address or name contains a word in `SITES`
-(default `angelone;qualys`). `SITES=all` shows every website in BigQuery to anyone with the link.
+The first page lists every website in BigQuery and nothing opens until one is picked. There is no login, so anyone
+with the link can see all of them. To show fewer, set `SITES`, for example `SITES=angelone;qualys`.
+
+## ProtoAI insights
+
+Same as v2: written automatically for the default dates and the first date change, then on a "Generate insights"
+button. Insights v2 already saved are reused. New ones are saved separately from v2's, and only by the hosted copy.
+Needs `GEMINI_API_KEY`; without it (and with nothing saved) the rule-based explanation is shown.
 
 ## Settings (all optional)
 
 | Name | Default | What it does |
 |---|---|---|
-| `SITES` | `angelone;qualys` | Websites to show |
+| `SITES` | `all` | Websites to show |
+| `GEMINI_API_KEY` | none | Lets ProtoAI write new insights |
+| `INSIGHT_DAILY` | `100` | Most new insights each running copy may write per day |
 | `BQ_DAILY_GB` | `300` | Most data each running copy may read per day, a cost limit |
 | `BQ_MAX_GB` | `25` | Most data one question may read |
 
@@ -33,5 +41,5 @@ To look at the screens with made-up data instead: `python tests/fake_server.py`,
 ## Deploy (its own Cloud Run service, v2 is not touched)
 
 ```
-gcloud run deploy oneview-v1 --source . --region asia-south1 --project proto-ga4-mcp --service-account oneview-run@proto-ga4-mcp.iam.gserviceaccount.com --allow-unauthenticated --memory 2Gi --timeout 600 --cpu 1 --min-instances 0 --max-instances 2
+gcloud run deploy oneview-v1 --source . --region asia-south1 --project proto-ga4-mcp --service-account oneview-run@proto-ga4-mcp.iam.gserviceaccount.com --set-secrets "GEMINI_API_KEY=gemini-api-key:latest" --allow-unauthenticated --memory 2Gi --timeout 600 --cpu 1 --min-instances 0 --max-instances 2
 ```

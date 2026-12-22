@@ -26,6 +26,6 @@ STATIC_DIR = ROOT / "static"
 # 8070 on purpose: 8000 is the CRO Agent and 8060 is OneView v2.
 PORT = _int("PORT", 8070)
 
-# Which websites this open (no-login) version shows. Words separated by ; matched against the website address and
-# name, or "all" for every website in BigQuery. Everything else stays hidden and cannot be opened.
-SITES = [x.strip().lower().replace(" ", "").replace("-", "") for x in re.split(r"[,;]", os.getenv("SITES", "angelone;qualys")) if x.strip()]
+# Which websites this open (no-login) version shows: "all" (default), or a shorter list. Words separated by ; matched against the website address and
+# name, for example angelone;qualys. Everything else stays hidden and cannot be opened.
+SITES = [x.strip().lower().replace(" ", "").replace("-", "") for x in re.split(r"[,;]", os.getenv("SITES", "all")) if x.strip()]

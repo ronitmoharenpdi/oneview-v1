@@ -5,8 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import uvicorn
 from traffic import bigquery as bq
 
-SITES = [("angelone", "Angel One", "sc-domain:angelone.in"), ("qualys", "Qualys", "https://www.qualys.com/"), ("secret", "Hidden Client", "sc-domain:hidden.example")]
-bq.clients = lambda: [{"client_id": i, "name": n, "gsc_site": s, "settings": "{}", "status": "ready", "progress": 1, "site_num": k, "has_data": True} for k, (i, n, s) in enumerate(SITES)]
+SITES = [("angelone", "Angel One", "sc-domain:angelone.in"), ("qualys", "Qualys", "https://www.qualys.com/"), ("empty", "No Data Client", "sc-domain:nodata.example")] + [(f"c{i}", f"Client {i}", f"https://www.client{i}.com/") for i in range(171)]
+bq.clients = lambda: [{"client_id": i, "name": n, "gsc_site": s, "settings": "{}", "status": "ready", "progress": 1, "site_num": k, "has_data": i != "empty"} for k, (i, n, s) in enumerate(SITES)]
 z = lambda o: gzip.compress(json.dumps(o).encode())
 SECS = ["stocks", "mutual-funds", "ipo", "blog", "calculators"]
 
@@ -32,5 +32,12 @@ def keywords(site, *a, **k):
 bq.search_analytics, bq.keywords = query, keywords
 bq.brand_daily = lambda *a: z({"terms": [], "rows": [[str(dt.date.today() - dt.timedelta(d)), 900, 9000, 1.4, 2500, 60000, 9.9] for d in range(70, 2, -1)]})
 bq.keyword_history = lambda site, q, s, e: z({"packed": True, "start": s, "ents": [["https://www.example.com/blog/page-3/", q, "400,5,90,6;401,6,99,6"]]})
+from traffic import ai_insight as ai
+ai.TABLE, ai.api_key, ai._FILE = "", (lambda: "fake"), Path("/tmp/oneview-v1-fake-insights.json")
+ai._FILE.unlink(missing_ok=True)
+def points(summary):
+    print("GEN", summary["website"], summary["period"], flush=True)
+    return [f"Sample insight {n} for {summary['website']}: refresh the pages that lost rankings and expect clicks to recover over the next weeks." for n in range(1, 6)]
+ai._call_gemini = points
 import app
 uvicorn.run(app.app, port=int(os.getenv("PORT", 8071)), log_level="warning")

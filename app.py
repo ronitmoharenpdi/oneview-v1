@@ -3,13 +3,14 @@ OneView v1 - the original dashboard layout, opened directly by link.
 
     python app.py          ->  http://localhost:8070
 
-No login, no admin panel and no portal: anyone with the address can open it, so it only shows the websites named in
-SITES (see traffic/config.py). All numbers come from BigQuery (project npd-mcp-intelligence), read-only.
+No login, no admin panel and no portal: anyone with the address can open it, and it shows every website in BigQuery unless
+SITES is set (see traffic/config.py). All numbers come from BigQuery (project npd-mcp-intelligence), read-only.
 OneView v2 (portal version) is a separate repo and a separate Cloud Run service.
 """
 from __future__ import annotations
 
 import json
+import re
 
 import uvicorn
 from fastapi import Body, FastAPI
@@ -17,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from traffic import bigquery, config
+from traffic import ai_insight, bigquery, config
 
 app = FastAPI(title="OneView v1", docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=2000)
@@ -128,6 +129,26 @@ def gsc_brand_daily(a: dict = Body(...)):
 def gsc_keyword_history(a: dict = Body(...)):
     site = a.get("site_url", "")
     return _answer(site, lambda: bigquery.keyword_history(site, a.get("query", ""), a.get("start_date", ""), a.get("end_date", "")))
+
+
+@app.post("/api/insight")
+def insight(a: dict = Body(...)):
+    """ProtoAI insight (4-5 points) for one website + dates: a saved one if there is one, else written once."""
+    k = a.get("key") if isinstance(a.get("key"), dict) else {}
+    day = re.compile(r"\d{4}-\d{2}-\d{2}")
+    good = all(day.fullmatch(str(k.get(f) or "")) for f in ("start", "end")) and all(
+        not k.get(f) or day.fullmatch(str(k[f])) for f in ("cstart", "cend", "fresh"))
+    if not good:
+        return JSONResponse({"status": "error", "message": "Missing or bad dates."}, status_code=400)
+    summary = a.get("summary") if isinstance(a.get("summary"), dict) else None
+    if summary and len(json.dumps(summary)) > 60000:
+        return JSONResponse({"status": "error", "message": "Too much data."}, status_code=400)
+    try:
+        if not _allowed(k.get("site", "")):
+            return JSONResponse({"status": "error", "message": "This website is not available here."}, status_code=404)
+        return ai_insight.insight(k, summary, a.get("generate") is True)
+    except Exception as e:  # noqa: BLE001
+        return _error(e)
 
 
 if __name__ == "__main__":
