@@ -5,7 +5,7 @@ The original dashboard layout in the NP Digital Proto theme, opened directly by 
 
 - **No login, no admin panel, no portal.** Anyone with the address can open it.
 - **All data comes from BigQuery** (`npd-mcp-intelligence`), read-only: the same Search Console data v2 uses, updated daily.
-- **Screens:** Overview, Sections, Pages, Keywords, page and keyword details, Setup (every field works; saved in the visitor's browser only).
+- **Screens:** Overview, Sections, Pages, Keywords, page and keyword details.
 
 ## Which websites it shows
 
