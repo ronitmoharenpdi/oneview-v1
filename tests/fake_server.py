@@ -16,7 +16,7 @@ def query(site, dims, start, end, limit=0, offset=0):
     b = min(dt.date.fromisoformat(end), last); n = (b - a).days + 1; r = random.Random(1)
     if dims == "date":
         return z({"compact": True, "dates": [str(a + dt.timedelta(d)) for d in range(n)], "pages": [], "queries": [], "pagination": {"has_more": False},
-                  "rows": [[d, -1, -1, int(4200 + d * 3 + 500 * math.sin(d)), int(90000 + d * 40), 9.2] for d in range(n)]})
+                  "rows": [[d, -1, -1, int((4200 + d * 3 + 500 * math.sin(d)) * (3 if d == n - 35 else 1)), int(90000 + d * 40), 9.2] for d in range(n)]})
     ents = []
     for k in range(120):
         base, u = 60 / (1 + k / 10), f"https://www.example.com/{SECS[k % 5]}/page-{k}/"; drop = .6 if k % 3 == 0 else 1.25
