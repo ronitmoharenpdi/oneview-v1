@@ -28,6 +28,7 @@ too when the website has it. Needs `GEMINI_API_KEY`.
 |---|---|---|
 | `SITES` | `all` | Websites to show |
 | `GEMINI_API_KEY` | none | Lets ProtoAI write new insights |
+| `KEY_FILE` | none | Laptop only: another `.env` file to read `GEMINI_API_KEY` from |
 | `INSIGHT_DAILY` | `100` | Most new insights each running copy may write per day |
 | `BQ_DAILY_GB` | `300` | Most data each running copy may read per day, a cost limit |
 | `BQ_MAX_GB` | `25` | Most data one question may read |
