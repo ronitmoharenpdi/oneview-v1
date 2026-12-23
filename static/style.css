@@ -210,3 +210,6 @@ header{view-transition-name:oneview-header}
 .ai-old{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:8px 0 0;font-size:12px;color:var(--ink-3)}
 /* Numbers use the normal font (no dot inside the zero), all digits the same width so columns line up. */
 body{font-variant-numeric:tabular-nums;font-feature-settings:"zero" 0}
+/* The note under a chart keeps its line even when empty, so switching Comparison never moves the page. */
+.note[id$="-n"]{min-height:1.5em}
+@media(prefers-reduced-motion:no-preference){.cmpline{animation:cmpin .2s ease-out}}@keyframes cmpin{from{opacity:0}}

@@ -223,7 +223,7 @@ function drawChart(c){const el=document.getElementById(c.id);if(!el)return;const
  const dayX=d=>{const idx=data.findIndex(b=>d>=b.a&&d<=b.b);return idx<0?null:x(idx)};
  parseUpdates().forEach(u=>{const ux=u.day>=W.a&&u.day<=W.b?dayX(u.day):null;if(ux!=null)g+=`<line x1="${ux}" x2="${ux}" y1="${pad.t}" y2="${pad.t+ih}" stroke="var(--gold)" stroke-dasharray="2 3" stroke-width="1.5"/><text x="${Math.min(ux+4,w-pad.r-120)}" y="${pad.t+ih-6}" font-size="10.5" fill="var(--gold)">${esc(u.name)}</text>`});
  const path=(k,sfx)=>{let dd="",on=false;data.forEach((b,i)=>{const v=b[k+sfx];if(v==null){on=false;return}dd+=(on?"L":"M")+x(i).toFixed(1)+" "+sc[k].y(v).toFixed(1);on=true});return dd};
- active.forEach(k=>{if(S.overlay&&W.hasC)g+=`<path d="${path(k,"0")}" fill="none" stroke="var(${METRICS[k].c})" stroke-width="1.5" stroke-dasharray="4 4" opacity=".62"/>`});
+ active.forEach(k=>{if(S.overlay&&W.hasC)g+=`<path d="${path(k,"0")}" fill="none" stroke="var(${METRICS[k].c})" stroke-width="1.5" stroke-dasharray="4 4" opacity=".62" class="cmpline"/>`});
  active.forEach(k=>{g+=`<path d="${path(k,"")}" fill="none" stroke="var(${METRICS[k].c})" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;data.forEach((b,i)=>{if(b.partial&&b[k]!=null)g+=`<circle cx="${x(i)}" cy="${sc[k].y(b[k])}" r="4" fill="var(--surface)" stroke="var(${METRICS[k].c})" stroke-width="2"/>`})});
  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Trend chart for ${esc(active.map(k=>METRICS[k].n).join(", "))}">${g}<g class="hv"></g><rect class="hit" x="${pad.l}" y="${pad.t}" width="${iw}" height="${ih}" fill="transparent"/></svg><div class="tip" hidden></div>`;
  const hv=$(".hv",el),tip=$(".tip",el),hit=$(".hit",el);
@@ -483,15 +483,15 @@ function g4Off(d){const r=d&&d.reason,none=!r||r==="no_property",msg=none?"There
 function g4Bars(rows,total,prevTotal,color){if(!rows.length)return '<p class="note">No data.</p>';return rows.map(r=>{const v=r.now?r.now.sessions:0,share=total?v/total*100:0,b=r.before?r.before.sessions:null;
  return `<div style="margin:0 0 10px"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span>${esc(r.key[0]||"(not set)")}</span><span>${N(v)} · ${share.toFixed(1)}% ${WIN().hasC?dl(v,b):""}</span></div><div style="height:6px;background:var(--surface-2);border-radius:3px;margin-top:4px"><div style="width:${Math.min(100,share).toFixed(2)}%;height:6px;background:${color};border-radius:3px"></div></div></div>`}).join("")}
 /* GA4 charts: same look and hover as the Overview chart (pills to turn lines on/off, dotted comparison, crosshair + tooltip). */
-const G4V={off:new Set(),cmp:true,charts:[]};
+const G4V={off:new Set(),cmpOff:new Set(),charts:[]}; /* cmpOff: charts whose own Comparison button is off */
 const g4Day=iso=>{const d=new Date(iso+"T00:00:00Z");return isNaN(d)?iso:d.toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"UTC"})};
 const g4DayY=iso=>{const d=new Date(iso+"T00:00:00Z");return isNaN(d)?iso:d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"})};
 function g4ChartBox(id,title,note,series,days,cdays){G4V.charts.push({id,series,days,cdays});
  const pills=series.map(s=>`<button class="mt" data-g4s="${esc(id+":"+s.n)}" aria-pressed="${!G4V.off.has(id+":"+s.n)}"><i style="background:${s.c}"></i>${esc(s.n)}${s.total!=null?` <span style="color:var(--ink-3)">${N(s.total)}</span>`:""}</button>`).join("");
- const cmp=cdays&&cdays.length?`<button class="mt" data-g4cmp aria-pressed="${G4V.cmp}"><i style="background:repeating-linear-gradient(90deg,var(--ink-2) 0 3px,transparent 3px 5px)"></i>Comparison</button>`:"";
+ const cmp=cdays&&cdays.length?`<button class="mt" data-g4cmp="${esc(id)}" aria-pressed="${!G4V.cmpOff.has(id)}"><i style="background:repeating-linear-gradient(90deg,var(--ink-2) 0 3px,transparent 3px 5px)"></i>Comparison</button>`:"";
  return `<section class="panel"><div class="phead"><h2>${esc(title)}</h2><div class="tools"><span class="row" role="group" aria-label="Lines" style="flex-wrap:wrap">${pills}</span>${cmp}</div></div><div class="chart" id="${id}"></div><p class="note">${note}</p></section>`}
 function g4Draw(c){const el=document.getElementById(c.id);if(!el)return;const n=c.days.length,w=Math.max(280,el.clientWidth),h=el.clientHeight||290,pad={l:54,r:14,t:18,b:28},iw=w-pad.l-pad.r,ih=h-pad.t-pad.b,
- vis=c.series.filter(s=>!G4V.off.has(c.id+":"+s.n)),cmp=!!(G4V.cmp&&c.cdays&&c.cdays.length);
+ vis=c.series.filter(s=>!G4V.off.has(c.id+":"+s.n)),cmp=!!(!G4V.cmpOff.has(c.id)&&c.cdays&&c.cdays.length);
  if(!vis.length){el.innerHTML='<p class="note">Turn on at least one line to draw the chart.</p>';return}
  let mx=0;vis.forEach(s=>{s.v.forEach(v=>mx=Math.max(mx,v));if(s.cv)s.cv.forEach(v=>mx=Math.max(mx,v||0))});mx=(mx*1.08)||1;
  const x=i=>pad.l+(n>1?i/(n-1)*iw:iw/2),y=v=>pad.t+ih-(v/mx)*ih;let g="";
@@ -499,7 +499,7 @@ function g4Draw(c){const el=document.getElementById(c.id);if(!el)return;const n=
  g+=`<text x="4" y="11" font-size="10" fill="var(--ink-3)">${esc(c.series.yName||"Sessions")}</text>`;
  const step=Math.max(1,Math.ceil(n/Math.max(2,Math.floor(iw/86))));for(let i=0;i<n;i+=step)g+=`<text x="${x(i)}" y="${h-8}" text-anchor="${i===0?"start":x(i)>w-pad.r-30?"end":"middle"}" font-size="11" fill="var(--ink-3)">${esc(g4Day(c.days[i]))}</text>`;
  const path=v=>v.map((val,i)=>(i?"L":"M")+x(i).toFixed(1)+","+y(val||0).toFixed(1)).join("");
- if(cmp)vis.forEach(s=>{if(s.cv)g+=`<path d="${path(s.cv)}" fill="none" stroke="${s.c}" stroke-width="1.5" stroke-dasharray="4 4" opacity=".55"/>`});
+ if(cmp)vis.forEach(s=>{if(s.cv)g+=`<path d="${path(s.cv)}" fill="none" stroke="${s.c}" stroke-width="1.5" stroke-dasharray="4 4" opacity=".55" class="cmpline"/>`});
  vis.forEach(s=>{g+=n>1?`<path d="${path(s.v)}" fill="none" stroke="${s.c}" stroke-width="2" ${s.dash?'stroke-dasharray="6 4"':""} stroke-linejoin="round" stroke-linecap="round"/>`:`<circle cx="${x(0)}" cy="${y(s.v[0])}" r="4" fill="${s.c}"/>`});
  el.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(c.id)} chart">${g}<line class="g4x" x1="0" x2="0" y1="${pad.t}" y2="${pad.t+ih}" stroke="var(--ink-3)" stroke-width="1" visibility="hidden"/><g class="g4dots"></g><rect x="${pad.l-6}" y="0" width="${iw+12}" height="${h}" fill="transparent" class="g4hit"/></svg><div class="tip" hidden></div>`;
  const svg=el.querySelector("svg"),hit=el.querySelector(".g4hit"),ln=el.querySelector(".g4x"),dots=el.querySelector(".g4dots"),tip=el.querySelector(".tip");
@@ -512,9 +512,9 @@ function g4Draw(c){const el=document.getElementById(c.id);if(!el)return;const n=
  const hide=()=>{ln.setAttribute("visibility","hidden");dots.innerHTML="";tip.hidden=true};
  hit.addEventListener("mousemove",show);hit.addEventListener("touchstart",show,{passive:true});hit.addEventListener("touchmove",show,{passive:true});hit.addEventListener("mouseleave",hide)}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-g4s],[data-g4cmp]");if(!b)return;
- if(b.dataset.g4s){const k=b.dataset.g4s;G4V.off.has(k)?G4V.off.delete(k):G4V.off.add(k);b.setAttribute("aria-pressed",!G4V.off.has(k))}
- else{G4V.cmp=!G4V.cmp;document.querySelectorAll("[data-g4cmp]").forEach(x=>x.setAttribute("aria-pressed",G4V.cmp))}
- G4V.charts.forEach(g4Draw)});
+ /* A button only changes the chart it belongs to. */
+ const cmp=b.dataset.g4cmp!=null,k=cmp?b.dataset.g4cmp:b.dataset.g4s,set=cmp?G4V.cmpOff:G4V.off,id=k.split(":")[0];
+ set.has(k)?set.delete(k):set.add(k);b.setAttribute("aria-pressed",!set.has(k));const c=G4V.charts.find(x=>x.id===id);if(c)g4Draw(c)});
 window.addEventListener("resize",()=>{if(typeof S!=="undefined"&&S.view==="ga4")G4V.charts.forEach(g4Draw)});
 function g4Body(g){G4V.charts=[];const T=g.totals.now||{},P=g.totals.before,hc=WIN().hasC&&!!P,cur=g.currency,ch=[...g.channels].sort((a,b)=>(b.now?b.now.sessions:0)-(a.now?a.now.sessions:0)),
  org=ch.find(c=>c.key[0]==="Organic Search"),oN=org&&org.now?org.now.sessions:0,oP=org&&org.before?org.before.sessions:null,
