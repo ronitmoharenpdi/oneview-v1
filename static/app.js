@@ -81,7 +81,7 @@ function classify(db){prepSections(db.pages.filter(p=>!p.synthetic).map(p=>p.url
 db.kws.forEach(k=>{k.brand=!k.synthetic&&isBrand(k.q);k.rival=!k.synthetic&&isRival(k.q)})}
 
 /* ---------- App state and date logic ---------- */
-const S={view:"overview",page:null,kw:null,stack:[],preset:"l28",from:null,to:null,cmp:"prev",cfrom:null,cto:null,section:"all",device:"all",country:"all",brand:"all",ptype:"all",gran:"d",m:{clicks:true,impressions:false,ctr:false,position:true},overlay:true,readonly:false,pop:false,kwTab:"moving",pageTab:"all",tables:{}};
+const S={view:"overview",page:null,kw:null,stack:[],preset:"l28",from:null,to:null,cmp:"prev",cfrom:null,cto:null,section:"all",device:"all",country:"all",brand:"all",ptype:"all",gran:"d",m:{clicks:true,impressions:false,ctr:false,position:true},overlay:true,pop:false,kwTab:"moving",pageTab:"all",tables:{}};
 const PRESETS={l7:"Last 7 days",l28:"Last 28 days",l3m:"Last 3 months",l6m:"Last 6 months",l12m:"Last 12 months",l16m:"Last 16 months",tw:"This week",lw:"Last week",tm:"This month",lm:"Last month",custom:"Custom range"};
 const CMPS={prev:"Previous period",yoy:"Same period last year",wow:"Same days last week",mom:"Same days last month",custom:"Custom range",none:"No comparison"};
 const weekday=d=>(dnDate(d).getUTCDay()+6)%7;
@@ -451,8 +451,7 @@ function filterMenus(real){const cnt=(f,g)=>{const m=new Map();if(S[f==="type"?"
   +pickHTML("ptype","Page type",[["all","All page types",urls(tot(types))],...types.map(([n,c])=>[n,n,urls(c)])],"page types")}
 let _fm={key:null,real:null};
 function drawFilters(){const on=S.section!=="all"||S.brand!=="all"||S.ptype!=="all",act=S.view==="page"?"pages":S.view==="kw"?"keywords":S.view,W=WIN();
- document.title=CFG.client+" · OneView";$("#client").textContent="OneView";$("#domain").textContent=CFG.client+(CFG.domain&&CFG.domain.toLowerCase()!==CFG.client.toLowerCase()?" · "+CFG.domain:"")+(S.readonly?" · Client view":"");
- $("#roleBtn").textContent=S.readonly?"Switch to analyst view":"Preview client view";$("#roleBtn").setAttribute("aria-pressed",S.readonly);
+ document.title=CFG.client+" · OneView";$("#client").textContent="OneView";$("#domain").textContent=CFG.client+(CFG.domain&&CFG.domain.toLowerCase()!==CFG.client.toLowerCase()?" · "+CFG.domain:"");
  setHTML($("#nav"),[["overview","Overview"],["sections","Sections"],["pages","Pages"],["keywords","Keywords"],["ga4","GA4"]].map(([k,n])=>`<button data-view="${k}">${n}</button>`).join(""));$$("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.view===act));
  const fk=DB.meta.site+"|"+DB.pages.length;if(_fm.key!==fk)_fm={key:fk,real:DB.pages.filter(p=>!p.synthetic)};
  setHTML($("#filters"),`<div class="f dw"><label>Date range and comparison</label><div class="datewrap"><button class="datebtn" id="dateBtn" aria-expanded="${S.pop}">${esc(rangeLabel(W.a,W.b))}${W.hasC?" vs "+esc(rangeLabel(W.ca,W.cb)):W.wanted?" · comparison unavailable":""}</button>${S.pop?popHTML():""}</div></div>`+filterMenus(_fm.real)+`<button class="btn clearf" data-clear="all" ${on?"":'style="visibility:hidden" tabindex="-1"'}>Clear filters</button>`);wirePick()}
@@ -592,7 +591,6 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-sor
  else if(d.ptab)setPageTab(d.ptab);
  else if(d.ktab)setKwTab(d.ktab);
  else if(d.kwq)openKw(d.kwq);
- else if(t.id==="roleBtn"){S.readonly=!S.readonly;render()}
 });
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("th[data-sort]")){e.preventDefault();e.target.click()}if(e.key==="Escape"&&S.pop)popCancel();if(e.key==="Escape"&&PK.open)closePick();if(PK.open&&(e.key==="ArrowDown"||e.key==="ArrowUp")&&e.target.closest("#pkList,#pkQ")){e.preventDefault();const b=[...document.querySelectorAll("#pkList [data-pkv]")],i=b.indexOf(document.activeElement),n=e.key==="ArrowDown"?Math.min(b.length-1,i+1):Math.max(0,i-1);b[n]?.focus()}});
 document.addEventListener("change",e=>{const t=e.target,d=t.dataset;if(d.filter){S[d.filter]=t.value;render()}else if(d.size){const st=S.tables[d.size];st.size=+t.value;st.page=0;drawTable(d.size)}
