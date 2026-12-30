@@ -418,7 +418,7 @@ function vKw(m){const K=DB.kws[S.kw],W=WIN(),dv=devIdx(),cy=ctyIdx(),T={c:0,i:0,
  chartPanel($("#ch",m),{kind:"kw",id:S.kw},{title:"Keyword trend"});table($("#tbl",m),"kw-"+S.kw,cols,rows,{title:"URLs",ph:"Search URLs",sort:"c",dir:-1,searchKeys:["url"]})}
 /* ---------- Start screen: every website in BigQuery. A dashboard opens only after one is picked. ---------- */
 const siteState=s=>{const i=PROJ.info?.get(s)||{},st=i.status||"ready";return st==="ready"&&i.hasData===false?"nodata":st};
-function vStart(){document.body.classList.add("start");document.title="OneView";$("#client").textContent="OneView";$("#domain").textContent="";["#nav","#filters"].forEach(x=>setHTML($(x),""));
+function vStart(){document.body.classList.add("start");document.body.classList.remove("admpage");document.title="OneView";$("#client").textContent="OneView";$("#domain").textContent="";["#nav","#filters"].forEach(x=>setHTML($(x),""));
  $("#main").innerHTML=`<section class="ov-hero"><div class="ov-hero-l"><span class="ov-kicker">NP Digital · Search performance</span><h1>Welcome to <b>OneView</b></h1><p>See how every client website performs in Google Search, and why traffic went up or down. Pick a website to start.</p></div>
  <div class="ov-hero-r"><label for="ovQ">Find a website</label><input type="search" id="ovQ" placeholder="Search by client or website" value="${esc(PROJ.q)}"><small id="ovN" role="status"></small></div></section>
  <section class="panel ov-pick"><div class="phead"><h2>Choose a website</h2></div><div class="ov-tiles" id="ovTiles"></div></section>`;
@@ -427,8 +427,8 @@ function drawTiles(){const b=$("#ovTiles");if(!b)return;if(!PROJ.list){$("#ovN")
  const q=PROJ.q.trim().toLowerCase(),name=s=>PROJ.info?.get(s)?.name||siteLabel(s).replace(/^www\./,""),rows=PROJ.list.filter(s=>(siteLabel(s)+" "+name(s)).toLowerCase().includes(q)).sort((a,b)=>(siteState(a)!=="ready")-(siteState(b)!=="ready")||name(a).localeCompare(name(b))),all=PROJ.list.length;
  $("#ovN").textContent=q?`${N(rows.length)} of ${N(all)} websites`:`${N(all)} website${all===1?"":"s"} available`;
  b.innerHTML=rows.length?rows.map(s=>{const st=siteState(s),ok=st==="ready",nm=name(s),host=siteLabel(s);
-  return `<button class="ov-tile${ok?"":" off"}" data-project="${esc(s)}" ${ok?"":"disabled"} title="${esc(host)}"><span class="ov-av" aria-hidden="true">${esc((nm[0]||"?").toUpperCase())}</span><span class="ov-tt"><b>${esc(nm)}</b><small>${esc(host)}</small></span><em class="ov-st ${st}">${ok?"Ready":st==="nodata"?"No data":st==="error"?"Error":"Loading"}</em></button>`}).join(""):`<p class="note">No website matches “${esc(PROJ.q)}”.</p>`}
-function goHome(){PROJ.token++;PROJ.q="";DB=null;S.pop=false;S.stack=[];render();scrollTo(0,0)}
+  return `<button class="ov-tile${ok?"":" off"}" data-project="${esc(s)}" ${ok?"":"disabled"} title="${esc(host)}"><span class="ov-av" aria-hidden="true">${esc((nm[0]||"?").toUpperCase())}</span><span class="ov-tt"><b>${esc(nm)}</b><small>${esc(host)}</small></span>${ok&&PROJ.info?.get(s)?.enabled===false?`<em class="ov-st hid" title="Turned off in Admin: only admins can see this website">Hidden</em>`:`<em class="ov-st ${st}">${ok?"Ready":st==="nodata"?"No data":st==="error"?"Error":"Loading"}</em>`}</button>`}).join(""):`<p class="note">No website matches “${esc(PROJ.q)}”.</p>`}
+function goHome(){PROJ.token++;PROJ.q="";DB=null;S.pop=false;S.stack=[];if(S.view==="admin")S.view="overview";render();scrollTo(0,0)}
 
 /* ---------- Top bar ---------- */
 /* Filter menus (Section, Query type, Page type, Device, Country): a button that opens a list like the project
@@ -550,20 +550,73 @@ function g4Summary(g){const T=g.totals.now||{},P=g.totals.before,r=v=>+(+v||0).t
   totals:{sessions:r(T.sessions),sessions_before:P?r(P.sessions):"n/a",sessions_change:P?pc(T.sessions,P.sessions):"n/a",active_users:r(T.activeUsers),engagement_rate:((T.engagementRate||0)*100).toFixed(2)+"%",engagement_rate_before:P?((P.engagementRate||0)*100).toFixed(2)+"%":"n/a",key_events:r(T.keyEvents),key_events_before:P?r(P.keyEvents):"n/a",revenue:r(T.totalRevenue),revenue_before:P?r(P.totalRevenue):"n/a"},
   channels:ch,top_landing_pages:g.landing_pages.slice(0,10).map(p=>({page:p.page,sessions:r(p.sessions),engagement_rate:((p.engagementRate||0)*100).toFixed(2)+"%",key_events:r(p.keyEvents),revenue:r(p.totalRevenue)})),
   devices:g.devices.filter(d=>d.now).map(d=>({device:d.key[0],sessions:r(d.now.sessions)}))}}
+/* ---------- Admin panel: who can see which websites (same list and admins as OneView v2) ----------
+   super admin: everything + add/remove admins. admin: turn websites on/off and open every website.
+   Everyone else sees only the websites that are on. */
+const ME={email:"",role:"user"},ADM={tab:"projects",q:"",f:"all",projects:null,admins:null,people:[],busy:new Set(),err:"",back:"overview",sel:-1};
+const isAdm=()=>ME.role==="admin"||ME.role==="super";
+async function loadMe(){try{const r=await fetch("/api/me");if(r.ok)Object.assign(ME,await r.json())}catch(e){}adminBtn()}
+function adminBtn(){const b=$("#adminBtn");if(!b)return;b.hidden=!isAdm();const inAdm=S.view==="admin";b.textContent=inAdm?"Back to dashboard":"Admin";b.dataset.admopen=inAdm?"":"1";b.dataset.admback=inAdm?"1":""}
+function admBack(){S.view=ADM.back&&ADM.back!=="admin"?ADM.back:"overview";PROJ.list=null;swap(()=>{render();if(!DB)listProjects().then(drawTiles)})}
+const admWhen=t=>{if(!t)return "";const d=new Date(String(t).trim().replace(/\s*UTC$/i,"").replace(" ","T").replace(/(\.\d{3})\d*/,"$1").replace(/(Z|[+-]\d{2}(:?\d{2})?)$/,"")+"Z");return isNaN(d)?"":d.toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})};
+async function admLoad(){ADM.err="";try{const r=await fetch("/api/admin/projects");const j=await r.json().catch(()=>({error:`Server error ${r.status}.`}));if(!r.ok)throw new Error(j.error||"Could not load projects");ADM.projects=j.projects;if(j.warning)ADM.err="The on/off list could not be read: "+j.warning}catch(e){ADM.err=e.message;ADM.projects=ADM.projects||[]}
+ if(ME.role==="super"){try{const r=await fetch("/api/admin/admins");const j=await r.json();if(r.ok)ADM.admins=j.admins}catch(e){}try{const r=await fetch("/api/admin/people");const j=await r.json();if(r.ok)ADM.people=j.people||[]}catch(e){}}if(S.view==="admin")vAdmin()}
+function vAdmin(){document.body.classList.add("start","admpage");document.title="Admin – OneView";$("#client").textContent="OneView";$("#domain").textContent="";["#nav","#filters"].forEach(x=>setHTML($(x),""));adminBtn();
+ const m=$("#main");
+ if(!isAdm()){m.innerHTML=`<section class="panel adm"><h2>Admins only</h2><p class="note">Ask the OneView super admin for access.</p></section>`;return}
+ if(!ADM.projects){m.innerHTML=`<section class="panel adm"><p class="note">Loading projects…</p>${skeleton(8)}</section>`;admLoad();return}
+ const P=ADM.projects,on=P.filter(p=>p.enabled).length,q=ADM.q.toLowerCase(),
+  list=P.filter(p=>(ADM.f==="all"||(ADM.f==="on")===p.enabled)&&((p.name||"")+" "+siteLabel(p.site)).toLowerCase().includes(q)).sort((a,b)=>(b.enabled-a.enabled)||siteLabel(a.site).localeCompare(siteLabel(b.site)));
+ const tabs=`<div class="seg adm-tabs"><button class="${ADM.tab==="projects"?"on":""}" data-admtab="projects">Projects</button>${ME.role==="super"?`<button class="${ADM.tab==="admins"?"on":""}" data-admtab="admins">Admins</button>`:""}</div>`;
+ let body="";
+ if(ADM.tab==="projects"||ME.role!=="super"){
+  body=`<p class="note">Only projects that are <b>On</b> appear in OneView for everyone. Admins can open every project. All data stays in BigQuery either way.</p>
+  <div class="adm-bar"><input type="search" id="admQ" placeholder="Search projects" value="${esc(ADM.q)}" aria-label="Search projects"><div class="seg">${[["all",`All (${P.length})`],["on",`On (${on})`],["off",`Off (${P.length-on})`]].map(([k,l])=>`<button class="${ADM.f===k?"on":""}" data-admf="${k}">${l}</button>`).join("")}</div></div>
+  <div class="adm-list">${list.map(p=>{const nm=p.name||siteLabel(p.site);return `<div class="adm-row${p.enabled?" is-on":""}"><span class="ov-av" aria-hidden="true">${esc((nm.replace(/^www\./,"")[0]||"?").toUpperCase())}</span><span class="ov-tt"><b>${esc(nm)}</b><small>${esc(siteLabel(p.site))}${p.by?` · ${p.enabled?"turned on":"turned off"} by ${esc(p.by)}${p.at?" · "+esc(admWhen(p.at)):""}`:p.enabled?" · on by default":""}${p.has_data?"":" · no data"}</small></span>
+   <button class="adm-sw${p.enabled?" on":""}" role="switch" aria-checked="${p.enabled}" aria-label="Show ${esc(nm)} in OneView" data-admtoggle="${esc(p.site)}" ${ADM.busy.has(p.site)?"disabled":""}><span></span></button></div>`}).join("")||`<p class="note">No project matches.</p>`}</div>`}
+ else{const A=ADM.admins;
+  body=`<p class="note">Admins can turn projects on and off. Only the super admin can add or remove admins.</p>
+  <form class="adm-bar adm-add" data-admform="1"><div class="adm-ac"><input type="text" id="admEmail" placeholder="Type a name or email" aria-label="New admin email" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="admSug"><div class="adm-sug" id="admSug" role="listbox" hidden></div></div><button class="btn primary" type="submit">Add admin</button></form>
+  <div class="adm-list">${A?A.map(a=>`<div class="adm-row is-on"><span class="ov-av" aria-hidden="true">${esc(a.email[0].toUpperCase())}</span><span class="ov-tt"><b>${esc(a.email)}</b><small>${a.role==="super"?"Super admin":"Admin"+(a.by?` · added by ${esc(a.by)}${a.at?" · "+esc(admWhen(a.at)):""}`:"")}</small></span>${a.role==="super"?`<em class="ov-st">${a.email===ME.email?"You":"Super admin"}</em>`:`<button class="btn" data-admremove="${esc(a.email)}" ${ADM.busy.has(a.email)?"disabled":""}>Remove</button>`}</div>`).join(""):`<p class="note">Loading…</p>`}</div>`}
+ m.innerHTML=`<section class="panel adm"><div class="adm-head"><div><h2>OneView admin</h2><p class="note">Signed in as ${esc(ME.email)} · ${ME.role==="super"?"Super admin":"Admin"}</p></div>${tabs}</div>${ADM.err?`<p class="adm-err" role="alert">${esc(ADM.err)}</p>`:""}${body}</section>`;
+ const qi=$("#admQ");if(qi){qi.oninput=e=>{ADM.q=e.target.value;const pos=e.target.selectionStart;vAdmin();const n=$("#admQ");n.focus();n.setSelectionRange(pos,pos)}}
+ const f=$("[data-admform]");if(f){f.onsubmit=e=>{e.preventDefault();const v=$("#admEmail").value.trim();admAdmin(v.includes("@")?v:v+"@neilpateldigital.in","add")};const inp=$("#admEmail");inp.oninput=admSuggest;inp.onfocus=admSuggest;inp.onkeydown=admKeys;inp.onblur=()=>setTimeout(()=>{const b=$("#admSug");if(b)b.hidden=true;inp.setAttribute("aria-expanded","false")},150)}}
+function admSuggest(){const inp=$("#admEmail"),box=$("#admSug");if(!inp||!box)return;const v=inp.value.trim().toLowerCase(),taken=new Set((ADM.admins||[]).map(a=>a.email));
+ let list=(ADM.people||[]).filter(e=>!taken.has(e)&&(!v||e.includes(v)));if(v&&/^[a-z0-9._%+-]+$/.test(v)){const g=v+"@neilpateldigital.in";if(!taken.has(g)&&!list.includes(g))list.push(g)}list=list.slice(0,8);ADM.sel=-1;
+ box.innerHTML=list.map(e=>`<button type="button" class="adm-opt" role="option" data-admpick="${esc(e)}"><span class="ov-av">${esc(e[0].toUpperCase())}</span><span>${esc(e)}${(ADM.people||[]).includes(e)?"":" <small>new</small>"}</span></button>`).join("");
+ box.hidden=!list.length;inp.setAttribute("aria-expanded",String(!!list.length))}
+function admKeys(e){const box=$("#admSug");if(!box||box.hidden)return;const o=[...box.querySelectorAll(".adm-opt")];if(!o.length)return;
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();ADM.sel=(ADM.sel+(e.key==="ArrowDown"?1:-1)+o.length)%o.length;o.forEach((b,i)=>b.classList.toggle("sel",i===ADM.sel))}
+ else if(e.key==="Enter"&&ADM.sel>=0){e.preventDefault();$("#admEmail").value=o[ADM.sel].dataset.admpick;box.hidden=true}
+ else if(e.key==="Escape")box.hidden=true}
+async function admToggle(site){const p=(ADM.projects||[]).find(x=>x.site===site);if(!p)return;ADM.busy.add(site);const want=!p.enabled;p.enabled=want;vAdmin();
+ try{const r=await fetch("/api/admin/projects",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({site,enabled:want})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Could not save");p.by=ME.email;p.at=new Date().toISOString().slice(0,19).replace("T"," ");toast(`${p.name||siteLabel(site)} is now ${want?"visible to everyone":"hidden"}.`);PROJ.list=null}
+ catch(e){p.enabled=!want;toast(e.message)}ADM.busy.delete(site);vAdmin()}
+async function admAdmin(email,action){email=(email||"").trim().toLowerCase();if(!/^[a-z0-9._%+-]+@neilpateldigital\.in$/.test(email)){toast("Use a @neilpateldigital.in email address.");return}
+ if(action==="remove"&&!confirm(`Remove ${email} as admin?`))return;ADM.busy.add(email);vAdmin();
+ try{const r=await fetch("/api/admin/admins",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email,action})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Could not save");ADM.admins=j.admins;toast(action==="remove"?`${email} is no longer an admin.`:`${email} is now an admin.`)}
+ catch(e){toast(e.message)}ADM.busy.delete(email);vAdmin()}
 /* ---------- Render and event wiring ---------- */
 /* Screen changes fade from the old view into the new one (header stays still). Falls back to an instant change. */
 const calm=matchMedia("(prefers-reduced-motion:reduce)");
 function swap(fn){if(document.startViewTransition&&!calm.matches&&document.visibilityState==="visible"){const t=document.startViewTransition(fn);t.ready.catch(()=>{});t.finished.catch(()=>{})}else fn()}
 const busy=on=>document.body.classList.toggle("busy",on);
 function setHTML(el,html){if(el._h!==html){el._h=html;el.innerHTML=html}}
-function render(){if(!DB){CHARTS=[];vStart();return}
+function render(){adminBtn();if(S.view==="admin"){CHARTS=[];vAdmin();return}if(!DB){CHARTS=[];vStart();return}
  if(S.brand!=="all"&&S.view!=="kw"&&S.view!=="ga4"&&!bdReady()){drawFilters();loadBrand();return} /* keep the old view until the exact numbers are here */
- BQ.busy=null;busy(false);CHARTS=[];document.body.classList.remove("start");drawFilters();const m=$("#main");({overview:vOverview,sections:vSections,pages:vPages,keywords:vKeywords,page:vPage,kw:vKw,ga4:vGa4})[S.view](m)}
+ BQ.busy=null;busy(false);CHARTS=[];document.body.classList.remove("start","admpage");drawFilters();const m=$("#main");({overview:vOverview,sections:vSections,pages:vPages,keywords:vKeywords,page:vPage,kw:vKw,ga4:vGa4})[S.view](m)}
 function nav(view,o={}){swap(()=>{S.stack.push({view:S.view,page:S.page,kw:S.kw,y:mainY()});S.view=view;S.pageTab="all";if("page"in o)S.page=o.page;if("kw"in o)S.kw=o.kw;render();scrollMain(0)})}
 document.addEventListener("click",e=>{const t=e.target.closest("button,[data-sort]");
  if(PK.open&&!e.target.closest(".pickwrap")){PK.open=null;PK.q="";drawFilters()}
  if(S.pop&&!e.target.closest("#pop")&&!e.target.closest("#dateBtn"))popCancel()
  if(!t)return;const d=t.dataset;
+ if(d.admopen){ADM.back=S.view==="admin"?"overview":S.view;S.view="admin";ADM.projects=null;ADM.admins=null;swap(render);scrollMain(0);return}
+ if(d.admback){admBack();return}
+ if(d.admtab){ADM.tab=d.admtab;vAdmin();return}
+ if(d.admf){ADM.f=d.admf;vAdmin();return}
+ if(d.admtoggle){admToggle(d.admtoggle);return}
+ if(d.admremove){admAdmin(d.admremove,"remove");return}
+ if(d.admpick){const i=$("#admEmail");if(i){i.value=d.admpick;i.focus()}const b=$("#admSug");if(b)b.hidden=true;return}
  if(d.openproj){PROJ.open=true;listProjects();return}
  if(d.pkopen){PK.open=PK.open===d.pkopen?null:d.pkopen;PK.q="";drawFilters();return}
  if("pkv"in d&&PK.open){const k=PK.open;PK.open=null;PK.q="";swap(()=>{S[k]=d.pkv;if(k==="section"&&(S.view==="page"||S.view==="kw"))S.view="sections";render();$("#pk-"+k)?.focus({preventScroll:true})});return}
@@ -602,4 +655,4 @@ let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{CHARTS
 try{matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>CHARTS.forEach(drawChart))}catch(e){}
 
 /* Start: show the website list. Nothing is opened until the visitor picks a website. */
-render();listProjects().then(()=>{if(!DB)drawTiles()});
+render();loadMe();listProjects().then(()=>{if(!DB&&S.view!=="admin")drawTiles()});

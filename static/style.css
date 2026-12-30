@@ -213,3 +213,38 @@ body{font-variant-numeric:tabular-nums;font-feature-settings:"zero" 0}
 /* The note under a chart keeps its line even when empty, so switching Comparison never moves the page. */
 .note[id$="-n"]{min-height:1.5em}
 @media(prefers-reduced-motion:no-preference){.cmpline{animation:cmpin .2s ease-out}}@keyframes cmpin{from{opacity:0}}
+
+/* Header right side: Admin + Portal */
+.top-r{margin-left:auto;display:flex;gap:8px;align-items:center}
+.top-r .btn{text-decoration:none;display:inline-flex;align-items:center}
+/* Tiles: website turned off in Admin (only admins see it) */
+.ov-st.hid{background:rgba(255,255,255,.06);color:var(--ink-3)}
+/* Admin panel (same as OneView v2) */
+.panel.adm{max-width:1000px;margin:24px auto;padding:24px}
+.adm-head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.adm h2{margin:0;font-size:24px}
+.adm .note{margin:4px 0 14px}
+.adm-err{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--bad-soft);color:var(--bad);overflow-wrap:anywhere}
+.adm-tabs button,.adm-bar .seg button{padding:6px 12px;font-size:13px}
+.adm-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:6px 0 14px}
+.adm-bar input,.adm-ac input{flex:1 1 280px;width:100%;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink)}
+.adm-bar input:focus,.adm-ac input:focus{outline:none;border-color:var(--navy)}
+.adm-list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 360px);min-height:160px;overflow:auto;padding-right:4px}
+.adm-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.adm-row .ov-tt{flex:1;min-width:0;display:flex;flex-direction:column}
+.adm-row .ov-tt small{color:var(--ink-3)}
+.adm-row:not(.is-on){opacity:.75}
+.adm-row .ov-av{background:linear-gradient(135deg,#556,#334)}
+.adm-row.is-on .ov-av{background:linear-gradient(135deg,var(--navy),#ff9a5c)}
+.adm-sw{flex:none;width:46px;height:26px;border-radius:999px;border:1px solid var(--line);background:#2a2f3a;position:relative;cursor:pointer;padding:0}
+.adm-sw span{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#cfd5df;transition:left .15s}
+.adm-sw.on{background:var(--navy);border-color:var(--navy)}
+.adm-sw.on span{left:22px;background:#fff}
+.adm-sw:disabled{opacity:.5;cursor:wait}
+.adm-add{flex-wrap:nowrap}
+.adm-ac{position:relative;flex:1 1 auto}
+.adm-sug{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.45);max-height:320px;overflow:auto}
+.adm-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit}
+.adm-opt:hover,.adm-opt.sel{background:var(--surface-2)}
+.adm-opt .ov-av{width:28px;height:28px;border-radius:8px;font-size:13px}
+.adm-opt small{color:var(--ink-3);margin-left:6px}
