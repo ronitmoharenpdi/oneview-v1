@@ -34,8 +34,8 @@ if os.getenv("K_SERVICE") and not launch_secret() and not iap_mode() and os.gete
 app.add_middleware(PortalGateMiddleware)  # portal lock for a public address; off until AGENT_LAUNCH_SECRET is set
 # Usage analytics for the portal's Admin -> Analytics page. Fire-and-forget: never blocks or breaks a request.
 app.add_middleware(portal_usage.UsageMiddleware,
-                   skip=[r"^/api/gsc/(query|keywords|brand_daily|brand_pages|keyword_history)$", r"^/api/ga4/report$",
-                         r"^/api/(me|projects)$", r"^/api/admin/"])
+                   skip=[r"^/api/gsc/(query|keywords|brand_daily|brand_pages)$", r"^/api/ga4/report$",
+                         r"^/api/(me|projects)$"])
 app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 
