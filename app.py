@@ -35,7 +35,7 @@ app.add_middleware(PortalGateMiddleware)  # portal lock for a public address; of
 # Usage analytics for the portal's Admin -> Analytics page. Fire-and-forget: never blocks or breaks a request.
 app.add_middleware(portal_usage.UsageMiddleware,
                    skip=[r"^/api/gsc/(query|keywords|brand_daily|brand_pages)$", r"^/api/ga4/report$",
-                         r"^/api/(me|projects)$"])
+                         r"^/api/(me|projects|opened|insight)$"])
 app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
 
 
@@ -124,6 +124,21 @@ def _settings(r: dict) -> dict:
         return {}
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)  # no icon file; stops a 404 on every visit
+
+
+@app.post("/api/opened")
+def opened(request: Request, a: dict = Body(...)):
+    """The page calls this once each time someone opens a website: one "Opened a website" line in the portal's
+    Analytics (the data requests themselves are not counted, so several servers can't log it twice)."""
+    site = str(a.get("site") or "")[:300]
+    if site and _allowed(request, site):
+        portal_usage.track(_who(request)[0], "action", "Viewed website", meta={"site": site}, dedupe_seconds=60)
+    return {"ok": True}
+
+
 @app.get("/api/me")
 def me(request: Request):
     email, r = _who(request)
@@ -157,8 +172,6 @@ def projects(request: Request):
 @app.post("/api/gsc/query")
 def gsc_query(request: Request, a: dict = Body(...)):
     site = a.get("site_url", "")
-    if site:  # one "opened a website" event per person + site per 30 min, for the portal's Analytics (never raises)
-        portal_usage.track(_who(request)[0], "action", "Viewed website", meta={"site": site}, dedupe_seconds=1800)
     return _answer(request, site, lambda: bigquery.search_analytics(site, a.get("dimensions", ""), a.get("start_date", ""), a.get("end_date", "")))
 
 
@@ -229,7 +242,12 @@ def insight(request: Request, a: dict = Body(...)):
     try:
         if not _allowed(request, k.get("site", "")):
             return JSONResponse({"status": "error", "message": "This website is not available here."}, status_code=404)
-        return ai_insight.insight(k, summary, a.get("generate") is True, a.get("update") is True)
+        res = ai_insight.insight(k, summary, a.get("generate") is True, a.get("update") is True)
+        st = res.get("status") if isinstance(res, dict) else None
+        if st in ("new", "saved"):  # a check that finds nothing ("missing") is not an insight request
+            portal_usage.track(_who(request)[0], "action", "POST /api/insight" if st == "new" else "Viewed saved AI insight",
+                               meta={"site": k.get("site", "")})
+        return res
     except Exception as e:  # noqa: BLE001
         return _error(e)
 
